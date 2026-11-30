@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inspire Physics Classes | Admin</title>
+<style>
+:root{--blue:#123b70;--red:#d62828;--bg:#f3f6fb;--ink:#172337}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}header{background:linear-gradient(110deg,#102f59,#1766a5);color:white;padding:18px 22px}header h1{margin:0;font-size:22px}header p{margin:6px 0 0;font-size:13px}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:#fff;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #102f5912}.hidden{display:none!important}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0 12px;background:white}textarea{min-height:150px;font-family:monospace}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.btn{border:0;border-radius:7px;padding:10px 15px;background:var(--blue);color:white;cursor:pointer;font-weight:600}.btn.red{background:var(--red)}.btn.gray{background:#64748b}.btn.green{background:#16834a}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{width:auto}.muted{color:#64748b;font-size:13px}.status{padding:10px;border-radius:7px;background:#eff6ff;margin:10px 0;white-space:pre-wrap}.danger{background:#fff1f2;color:#9f1239}.success{background:#ecfdf5;color:#166534}.question{border:1px solid #e2e8f0;border-radius:9px;padding:12px;margin:9px 0}.question p{margin:4px 0 10px}.question small{color:#64748b}.option{font-size:14px;margin:3px 0}.check{width:auto;margin:0 8px 0 0}.label{font-size:13px;font-weight:bold}.topline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.grid{grid-template-columns:1fr}header h1{font-size:18px}}
+</style></head><body>
+<header><h1>INSPIRE PHYSICS CLASSES</h1><p>Admin Question Management Dashboard</p></header>
+<div class="wrap">
+<section id="loginPanel" class="panel" style="max-width:440px;margin:35px auto"><h2>Admin Login</h2><label class="label">Admin Email ID</label><input id="email" type="email" autocomplete="username" placeholder="Admin email"><label class="label">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Admin password"><button class="btn" id="loginBtn">Login</button><div id="loginMsg" class="status hidden"></div><p class="muted">यहाँ Firebase Authentication में पहले से बने Admin Email और Password का उपयोग करें।</p></section>
+<section id="appPanel" class="hidden">
+<div class="panel topline"><div><b id="welcome">Admin Dashboard</b><div class="muted">Subject → Chapter → Practice Set → Questions</div></div><div class="row"><button class="btn gray" id="resultsBtn">Student Results</button><button class="btn gray" id="logoutBtn">Logout</button></div></div>
+<div class="panel"><h3>प्रश्न छाँटें</h3><div class="grid"><div><label class="label">Subject</label><select id="subjectFilter"><option value="">सभी Subject</option></select></div><div><label class="label">Chapter</label><select id="chapterFilter"><option value="">सभी Chapter</option></select></div><div><label class="label">Practice Set</label><select id="setFilter"><option value="">सभी Practice Set</option></select></div></div><div class="row"><button class="btn" id="refreshBtn">Refresh Questions</button><span id="count" class="muted"></span></div></div>
+<div class="panel"><div class="topline"><div><h3>Subject / Chapter / Practice Set प्रबंधन</h3><p class="muted">यहाँ नाम बदलें, Delete करें और ऊपर-नीचे करके क्रम तय करें। नया Subject/Chapter/Set जोड़ने के लिए नीचे Bulk Upload में नाम लिखकर प्रश्न Upload करें।</p></div><button class="btn gray" id="refreshStructureBtn">Refresh List</button></div><div id="structureList">Loading…</div></div>
+<div class="panel"><h3>नया प्रश्न / Bulk Upload</h3><p class="muted">एक साथ 50, 80, 100 या अधिक प्रश्न JSON array के रूप में paste करें। हर प्रश्न में question, options, answer (0 से शुरू), explanation रखें।</p><div class="grid"><div><label class="label">Subject</label><input id="addSubject" placeholder="Physics"></div><div><label class="label">Chapter</label><input id="addChapter" placeholder="Units and Measurements"></div><div><label class="label">Practice Set</label><input id="addSet" value="Practice Set 1" placeholder="Practice Set 1"></div></div><label class="label">Questions JSON</label><textarea id="jsonInput" spellcheck="false" placeholder='[
+ {"question":"प्रश्न लिखें","options":["विकल्प A","विकल्प B","विकल्प C","विकल्प D"],"answer":0,"explanation":"व्याख्या"}
+]'></textarea><div class="row"><button class="btn green" id="uploadBtn">सभी प्रश्न Upload करें</button><button class="btn gray" id="sampleBtn">Sample JSON</button></div><div id="uploadMsg" class="status hidden"></div></div>
+<div class="panel"><div class="topline"><h3>मौजूदा प्रश्न</h3><button class="btn red" id="deleteSelectedBtn">चुने हुए प्रश्न Delete करें</button></div><div id="questionList">Loading…</div></div>
+</section>
+<section class="panel hidden" id="resultsPanel"><div class="topline"><div><h3>Student Records &amp; Test Results</h3><p class="muted">विद्यार्थियों और उनके टेस्ट के परिणाम देखें।</p></div><div class="row"><button class="btn gray" id="reloadResults">Refresh Results</button><button class="btn gray" id="closeResults">Close</button></div></div><div id="resultsMsg" class="status">Results लोड करने के लिए Student Results दबाएँ।</div><div id="resultsData"></div></section>
+</section>
+</div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore,collection,getDocs,addDoc,doc,updateDoc,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyBfTn17Ai2yWATr-gaErLEqajg5d9w7sqI',authDomain:'inspire-physics-classes.firebaseapp.com',projectId:'inspire-physics-classes',storageBucket:'inspire-physics-classes.firebasestorage.app',messagingSenderId:'751091377557',appId:'1:751091377:web:6f80b81fbc057832e3c29c',measurementId:'G-TQD1Y6M5CZ'};
+const ADMIN_UID='MH27TDJOKeVxcZidw0DJEBjgClg2';const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);let rows=[];
+const $=id=>document.getElementById(id);function msg(id,text,kind=''){const e=$(id);e.textContent=text;e.className='status '+kind;e.classList.remove('hidden')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('loginBtn').onclick=async()=>{try{$('loginBtn').disabled=true;const cred=await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);if(cred.user.uid!==ADMIN_UID){await signOut(auth);throw new Error('यह Email ID Admin के रूप में अधिकृत नहीं है।')}msg('loginMsg','Login सफल।','success')}catch(e){msg('loginMsg',e.message||'Login नहीं हुआ।','danger')}finally{$('loginBtn').disabled=false}};
+onAuthStateChanged(auth,async user=>{if(user){if(user.uid!==ADMIN_UID){await signOut(auth);msg('loginMsg','यह अकाउंट Admin नहीं है।','danger');return}$('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('welcome').textContent='Admin: '+(user.email||'');await loadQuestions()}else{$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden')}});
+$('logoutBtn').onclick=()=>signOut(auth);$('refreshBtn').onclick=loadQuestions;
+async function loadQuestions(){ $('questionList').textContent='प्रश्न लोड हो रहे हैं…';try{const snap=await getDocs(collection(db,'questions'));rows=snap.docs.map(d=>({id:d.id,...d.data()}));fillFilters();render();renderStructure()}catch(e){$('questionList').textContent='डेटा लोड नहीं हुआ: '+e.message}}
+function fillFilters(){const subjects=[...new Set(rows.map(x=>x.subject).filter(Boolean))].sort();setOpts('subjectFilter',subjects,'सभी Subject');updateDependent()}
+function setOpts(id,arr,first){const el=$(id),old=el.value;el.innerHTML='<option value="">'+first+'</option>'+arr.map(x=>'<option>'+esc(x)+'</option>').join('');if(arr.includes(old))el.value=old}
+function updateDependent(){const s=$('subjectFilter').value,c=$('chapterFilter').value;setOpts('chapterFilter',[...new Set(rows.filter(x=>!s||x.subject===s).map(x=>x.chapter).filter(Boolean))].sort(),'सभी Chapter');if(c&&[...$('chapterFilter').options].some(o=>o.value===c))$('chapterFilter').value=c;const ch=$('chapterFilter').value;setOpts('setFilter',[...new Set(rows.filter(x=>(!s||x.subject===s)&&(!ch||x.chapter===ch)).map(x=>x.practiceSet||'Practice Set 1'))].sort(),'सभी Practice Set')}
+['subjectFilter','chapterFilter'].forEach(id=>$(id).onchange=()=>{if(id==='subjectFilter')$('chapterFilter').value='';updateDependent();render()});$('setFilter').onchange=render;
+function render(){const s=$('subjectFilter').value,c=$('chapterFilter').value,p=$('setFilter').value;const list=rows.filter(x=>(!s||x.subject===s)&&(!c||x.chapter===c)&&(!p||(x.practiceSet||'Practice Set 1')===p)).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0));$('count').textContent=list.length+' प्रश्न';if(!list.length){$('questionList').textContent='इस चयन में कोई प्रश्न नहीं मिला।';return}$('questionList').innerHTML=list.map((q,i)=>`<div class="question"><div class="topline"><label><input class="check pick" type="checkbox" value="${esc(q.id)}"> <b>Q${i+1}.</b> ${esc(q.subject)} / ${esc(q.chapter)} / ${esc(q.practiceSet||'Practice Set 1')}</label><div class="row"><button class="btn gray edit" data-id="${esc(q.id)}">Edit</button><button class="btn red del" data-id="${esc(q.id)}">Delete</button></div></div><p>${esc(q.question)}</p>${(q.options||[]).map((o,j)=>`<div class="option">${j===Number(q.answer)?'✓ ':''}${'ABCD'[j]||j+1}. ${esc(o)}</div>`).join('')}<small>सही उत्तर: ${'ABCD'[Number(q.answer)]||q.answer}</small></div>`).join('');document.querySelectorAll('.edit').forEach(b=>b.onclick=()=>editQuestion(b.dataset.id));document.querySelectorAll('.del').forEach(b=>b.onclick=()=>removeQuestion(b.dataset.id))}
+async function editQuestion(id){const q=rows.find(x=>x.id===id);if(!q)return;const question=prompt('प्रश्न:',q.question);if(question===null)return;const options=[];for(let i=0;i<4;i++){const v=prompt('विकल्प '+('ABCD'[i])+':',q.options?.[i]||'');if(v===null)return;options.push(v)}const answer=prompt('सही उत्तर का नंबर 1 से 4:',String(Number(q.answer)+1));if(answer===null)return;const explanation=prompt('व्याख्या:',q.explanation||'');if(explanation===null)return;const n=Number(answer);if(!Number.isInteger(n)||n<1||n>4){alert('सही उत्तर 1 से 4 के बीच दें।');return}try{await updateDoc(doc(db,'questions',id),{question,options,answer:n-1,explanation});await loadQuestions();alert('प्रश्न अपडेट हो गया।')}catch(e){alert('Update नहीं हुआ: '+e.message)}}
+async function removeQuestion(id){if(!confirm('क्या यह प्रश्न Delete करना है?'))return;try{await deleteDoc(doc(db,'questions',id));await loadQuestions()}catch(e){alert('Delete नहीं हुआ: '+e.message)}}
+$('deleteSelectedBtn').onclick=async()=>{const ids=[...document.querySelectorAll('.pick:checked')].map(x=>x.value);if(!ids.length){alert('पहले प्रश्न चुनें।');return}if(!confirm(ids.length+' प्रश्न Delete करने हैं?'))return;try{for(let i=0;i<ids.length;i+=450){const batch=writeBatch(db);ids.slice(i,i+450).forEach(id=>batch.delete(doc(db,'questions',id)));await batch.commit()}await loadQuestions();alert('चुने हुए प्रश्न Delete हो गए।')}catch(e){alert('Delete नहीं हुए: '+e.message)}};
+$('sampleBtn').onclick=()=>{$('jsonInput').value=JSON.stringify([{question:'प्रकाश की चाल कितनी होती है?',options:['3×10⁸ m/s','3×10⁶ m/s','3×10⁵ m/s','3×10³ m/s'],answer:0,explanation:'निर्वात में प्रकाश की चाल लगभग 3×10⁸ m/s होती है।'}],null,2)};
+$('uploadBtn').onclick=async()=>{try{const subject=$('addSubject').value.trim(),chapter=$('addChapter').value.trim(),practiceSet=$('addSet').value.trim()||'Practice Set 1';if(!subject||!chapter)throw new Error('Subject और Chapter भरें।');const data=JSON.parse($('jsonInput').value);if(!Array.isArray(data)||!data.length)throw new Error('JSON में प्रश्नों की Array दें।');for(let i=0;i<data.length;i++){const q=data[i];if(!q.question||!Array.isArray(q.options)||q.options.length<2||!Number.isInteger(Number(q.answer))||Number(q.answer)<0||Number(q.answer)>=q.options.length)throw new Error('प्रश्न '+(i+1)+' का question/options/answer जाँचें।')}
+$('uploadBtn').disabled=true;for(let i=0;i<data.length;i+=450){const batch=writeBatch(db);data.slice(i,i+450).forEach((q,j)=>{const ref=doc(collection(db,'questions'));batch.set(ref,{subject,chapter,practiceSet,subjectOrder:existingOrder('subject',subject),chapterOrder:existingOrder('chapter',subject+'|'+chapter),practiceSetOrder:existingOrder('set',subject+'|'+chapter+'|'+practiceSet),order:rows.filter(x=>x.subject===subject&&x.chapter===chapter&&(x.practiceSet||'Practice Set 1')===practiceSet).length+i+j+1,question:q.question,options:q.options,answer:Number(q.answer),explanation:q.explanation||'',...(q.questionImage?{questionImage:q.questionImage}:{}),...(q.questionSvg?{questionSvg:q.questionSvg}:{}),...(q.explanationImage?{explanationImage:q.explanationImage}:{}),...(q.explanationSvg?{explanationSvg:q.explanationSvg}:{})})});await batch.commit()}msg('uploadMsg',data.length+' प्रश्न सफलतापूर्वक Upload हो गए।','success');$('jsonInput').value='';await loadQuestions()}catch(e){msg('uploadMsg',e.message,'danger')}finally{$('uploadBtn').disabled=false}};
+
+
+
+// ---------- Subject / Chapter / Practice Set management ----------
+function groupsFromRows(){
+ const subjects=[...new Set(rows.map(x=>x.subject).filter(Boolean))].map(name=>({name,order:groupOrder('subject',name)})).sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name,undefined,{numeric:true}));
+ return subjects.map(s=>({...s,chapters:[...new Set(rows.filter(x=>x.subject===s.name).map(x=>x.chapter).filter(Boolean))].map(name=>({name,order:groupOrder('chapter',s.name+'|'+name)})).sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name,undefined,{numeric:true}))}));
+}
+function groupOrder(type,key){
+ const field=type==='subject'?'subjectOrder':type==='chapter'?'chapterOrder':'practiceSetOrder';
+ const found=rows.filter(x=>type==='subject'?x.subject===key:type==='chapter'?x.subject+'|'+x.chapter===key:x.subject+'|'+x.chapter+'|'+(x.practiceSet||'Practice Set 1')===key).map(x=>Number(x[field])).filter(Number.isFinite);
+ return found.length?Math.min(...found):9999;
+}
+function existingOrder(type,key){
+ const peers=type==='subject'?rows.filter(x=>x.subject===key):type==='chapter'?rows.filter(x=>x.subject+'|'+x.chapter===key):rows.filter(x=>x.subject+'|'+x.chapter+'|'+(x.practiceSet||'Practice Set 1')===key);
+ const field=type==='subject'?'subjectOrder':type==='chapter'?'chapterOrder':'practiceSetOrder';
+ return peers.length?groupOrder(type,key):9999;
+}
+function renderStructure(){
+ const subjects=groupsFromRows();
+ if(!subjects.length){$('structureList').innerHTML='<p class="muted">अभी कोई category नहीं मिली। Bulk Upload से पहला प्रश्न जोड़ें।</p>';return;}
+ $('structureList').innerHTML=subjects.map((s,si)=>`<div class="question"><div class="topline"><b>📚 ${esc(s.name)}</b><div class="row"><button class="btn gray struct-up" data-type="subject" data-key="${esc(s.name)}" data-dir="-1">↑</button><button class="btn gray struct-down" data-type="subject" data-key="${esc(s.name)}" data-dir="1">↓</button><button class="btn gray struct-edit" data-type="subject" data-key="${esc(s.name)}">Edit Name</button><button class="btn red struct-del" data-type="subject" data-key="${esc(s.name)}">Delete</button></div></div>${s.chapters.map(c=>{const sets=[...new Set(rows.filter(x=>x.subject===s.name&&x.chapter===c.name).map(x=>x.practiceSet||'Practice Set 1'))].map(name=>({name,order:groupOrder('set',s.name+'|'+c.name+'|'+name)})).sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name,undefined,{numeric:true}));return `<div class="question" style="margin-left:14px"><div class="topline"><b>📖 ${esc(c.name)}</b><div class="row"><button class="btn gray struct-up" data-type="chapter" data-parent="${esc(s.name)}" data-key="${esc(c.name)}" data-dir="-1">↑</button><button class="btn gray struct-down" data-type="chapter" data-parent="${esc(s.name)}" data-key="${esc(c.name)}" data-dir="1">↓</button><button class="btn gray struct-edit" data-type="chapter" data-parent="${esc(s.name)}" data-key="${esc(c.name)}">Edit Name</button><button class="btn red struct-del" data-type="chapter" data-parent="${esc(s.name)}" data-key="${esc(c.name)}">Delete</button></div></div>${sets.map(p=>`<div class="row" style="margin:8px 0 0 18px"><span style="flex:1">📝 ${esc(p.name)} <small class="muted">(${rows.filter(x=>x.subject===s.name&&x.chapter===c.name&&(x.practiceSet||'Practice Set 1')===p.name).length} प्रश्न)</small></span><button class="btn gray struct-up" data-type="set" data-parent="${esc(s.name+'|'+c.name)}" data-key="${esc(p.name)}" data-dir="-1">↑</button><button class="btn gray struct-down" data-type="set" data-parent="${esc(s.name+'|'+c.name)}" data-key="${esc(p.name)}" data-dir="1">↓</button><button class="btn gray struct-edit" data-type="set" data-parent="${esc(s.name+'|'+c.name)}" data-key="${esc(p.name)}">Edit</button><button class="btn red struct-del" data-type="set" data-parent="${esc(s.name+'|'+c.name)}" data-key="${esc(p.name)}">Delete</button></div>`).join('')}</div>`}).join('')}</div>`).join('');
+ document.querySelectorAll('.struct-edit').forEach(b=>b.onclick=()=>renameGroup(b.dataset.type,b.dataset.parent||'',b.dataset.key));
+ document.querySelectorAll('.struct-del').forEach(b=>b.onclick=()=>deleteGroup(b.dataset.type,b.dataset.parent||'',b.dataset.key));
+ document.querySelectorAll('.struct-up,.struct-down').forEach(b=>b.onclick=()=>moveGroup(b.dataset.type,b.dataset.parent||'',b.dataset.key,Number(b.dataset.dir)));
+}
+function getGroupDocs(type,parent,key){
+ return rows.filter(x=>type==='subject'?x.subject===key:type==='chapter'?x.subject===parent&&x.chapter===key:x.subject===parent.split('|')[0]&&x.chapter===parent.split('|')[1]&&(x.practiceSet||'Practice Set 1')===key);
+}
+async function applyToDocs(docs,changes){
+ for(let i=0;i<docs.length;i+=450){const batch=writeBatch(db);docs.slice(i,i+450).forEach(q=>batch.update(doc(db,'questions',q.id),changes));await batch.commit();}
+}
+async function renameGroup(type,parent,oldName){
+ const label=type==='subject'?'Subject':type==='chapter'?'Chapter':'Practice Set';
+ const next=prompt(label+' का नया नाम:',oldName);if(next===null)return;const value=next.trim();if(!value||value===oldName)return;
+ const docs=getGroupDocs(type,parent,oldName);if(!docs.length)return;
+ if(!confirm('क्या '+docs.length+' प्रश्नों में '+label+' का नाम बदलना है?'))return;
+ try{const field=type==='subject'?'subject':type==='chapter'?'chapter':'practiceSet';await applyToDocs(docs,{[field]:value});await loadQuestions();alert(label+' का नाम बदल गया।')}catch(e){alert('नाम नहीं बदला: '+e.message)}
+}
+async function deleteGroup(type,parent,name){
+ const label=type==='subject'?'Subject':type==='chapter'?'Chapter':'Practice Set';
+ const docs=getGroupDocs(type,parent,name);if(!docs.length)return;
+ if(!confirm('सावधान! '+name+' के '+docs.length+' प्रश्न भी हमेशा के लिए Delete हो जाएंगे। क्या जारी रखें?'))return;
+ try{for(let i=0;i<docs.length;i+=450){const batch=writeBatch(db);docs.slice(i,i+450).forEach(q=>batch.delete(doc(db,'questions',q.id)));await batch.commit();}await loadQuestions();alert(label+' और उसके प्रश्न Delete हो गए।')}catch(e){alert('Delete नहीं हुआ: '+e.message)}
+}
+async function moveGroup(type,parent,name,dir){
+ const allGroups=groupsFromRows();
+ let siblings=[];
+ if(type==='subject'){
+   siblings=allGroups.map(x=>x.name);
+ }else if(type==='chapter'){
+   siblings=allGroups.find(x=>x.name===parent)?.chapters.map(x=>x.name)||[];
+ }else{
+   siblings=[...new Set(rows.filter(x=>x.subject+'|'+x.chapter===parent).map(x=>x.practiceSet||'Practice Set 1'))]
+     .sort((a,b)=>groupOrder('set',parent+'|'+a)-groupOrder('set',parent+'|'+b)||a.localeCompare(b,undefined,{numeric:true}));
+ }
+ const idx=siblings.indexOf(name), target=idx+dir;
+ if(idx<0||target<0||target>=siblings.length)return;
+ [siblings[idx],siblings[target]]=[siblings[target],siblings[idx]];
+ const field=type==='subject'?'subjectOrder':type==='chapter'?'chapterOrder':'practiceSetOrder';
+ try{
+   const updates=[];
+   siblings.forEach((groupName,position)=>{
+     const docs=getGroupDocs(type,parent,groupName);
+     docs.forEach(q=>updates.push({id:q.id,value:(position+1)*100}));
+   });
+   for(let i=0;i<updates.length;i+=450){
+     const batch=writeBatch(db);
+     updates.slice(i,i+450).forEach(u=>batch.update(doc(db,'questions',u.id),{[field]:u.value}));
+     await batch.commit();
+   }
+   await loadQuestions();
+ }catch(e){alert('क्रम नहीं बदला: '+(e.code||e.message));}
+}
+$('refreshStructureBtn').onclick=loadQuestions;
+
+async function loadResults(){
+ if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID){msg('resultsMsg','पहले Admin Login करें।','danger');return;}
+ msg('resultsMsg','Student records और results लोड हो रहे हैं...');$('resultsData').innerHTML='';
+ try{
+  const [ss,rs]=await Promise.all([getDocs(collection(db,'students')),getDocs(collection(db,'testResults'))]);
+  const students=ss.docs.map(d=>d.data());
+  const results=rs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  let html=`<h3>Registered Students: ${students.length}</h3>`;
+  if(!students.length)html+='<p>अभी कोई Student Login नहीं हुआ।</p>';
+  students.forEach(st=>html+=`<div class="question"><b>${esc(st.name||'')}</b><div>Mobile: ${esc(st.mobile||'')}</div></div>`);
+  html+=`<h3>Test Results: ${results.length}</h3>`;
+  if(!results.length)html+='<p>अभी कोई Test Result नहीं है।</p>';
+  results.forEach(r=>{html+=`<details class="question"><summary><b>${esc(r.studentName||'')} | ${esc(r.studentMobile||'')}</b><br>${esc(r.subject||'')} — ${esc(r.chapter||'')} — ${esc(r.practiceSet||'Practice Set 1')}<br>Score: ${Number(r.correct)||0}/${Number(r.total)||0} | सही: ${Number(r.correct)||0} | गलत: ${Number(r.wrong)||0} | छोड़े: ${Number(r.skipped)||0} | ${Number(r.percentage||0).toFixed(1)}%<br>${esc(r.date||r.createdAt||'')}</summary>`;
+   (Array.isArray(r.answers)?r.answers:[]).forEach((a,j)=>{const state=a.selectedIndex===null||a.selectedIndex===undefined?'Not Attempted':(a.isCorrect?'Correct':'Wrong');html+=`<div class="question"><b>Q${j+1}. ${esc(a.question||'')}</b><div>Student Answer: ${esc(a.selectedAnswer||'Not Attempted')}</div><div>Correct Answer: ${esc(a.correctAnswer||'')}</div><b>${state}</b></div>`});html+='</details>'});
+  $('resultsData').innerHTML=html;msg('resultsMsg','लोड हो गया।','success');
+ }catch(e){msg('resultsMsg','डेटा लोड नहीं हुआ: '+(e.code||e.message)+' — Firestore Rules जाँचें।','danger')}
+}
+$('resultsBtn').onclick=()=>{$('resultsPanel').classList.remove('hidden');loadResults();$('resultsPanel').scrollIntoView({behavior:'smooth'});};
+$('reloadResults').onclick=loadResults;$('closeResults').onclick=()=>$('resultsPanel').classList.add('hidden');
+
+</script></body></html>
