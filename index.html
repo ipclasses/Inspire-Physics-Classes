@@ -256,9 +256,11 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 <div class="container">
 <!-- LOGIN -->
 <div id="loginBox" class="card" style="text-align:center">
-<h2>Welcome Student!</h2><p>Enter your name to start practising.</p>
-<input id="username" type="text" placeholder="Your name" autocomplete="name" maxlength="30">
-<br><button onclick="login()">Start practising</button>
+<h2>Welcome Student!</h2><p>अपना पूरा नाम और मोबाइल नंबर डालकर Login करें।</p>
+<input id="username" type="text" placeholder="पूरा नाम" autocomplete="name" maxlength="60">
+<input id="studentMobile" type="tel" placeholder="10 अंकों का मोबाइल नंबर" inputmode="numeric" maxlength="10" autocomplete="tel">
+<br><button onclick="login()">Login &amp; Start Test</button>
+<p id="studentLoginMessage" style="font-size:13px;margin-top:10px"></p>
 <div style="margin-top:18px;border-top:1px solid #e4e7ef;padding-top:14px">
  <button type="button" onclick="document.getElementById('adminLoginBox').classList.toggle('hidden')" style="background:#2b2f3e">Admin Login</button>
  <div id="adminLoginBox" class="hidden" style="margin-top:14px;text-align:left">
@@ -272,6 +274,8 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
    <strong>Question Database</strong>
    <p style="font-size:13px;margin:6px 0 10px">Upload all existing questions from this website to Firebase. This can be safely repeated without creating duplicates.</p>
    <button type="button" onclick="migrateQuestionsToFirebase()" style="width:100%">Transfer Old Questions to Firebase</button>
+   <button type="button" onclick="loadAdminStudentData()" style="width:100%;margin-top:8px;background:#146c43">View Student Records &amp; Test Results</button>
+   <div id="adminStudentData" style="margin-top:12px;max-height:420px;overflow:auto;font-size:13px"></div>
    <button type="button" onclick="adminSignOut()" style="width:100%;margin-top:8px;background:#555">Admin Logout</button>
    <p id="migrationMessage" style="font-size:13px;margin-top:8px"></p>
   </div>
@@ -422,11 +426,21 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 
 <script>
 /* LOGIN */
-function login(){
+async function login(){
  const name=document.getElementById("username").value.trim();
- if(!name){alert("Please Enter Your Username");return;}
- localStorage.setItem("inspire_username",name);
- showDashboard(name);
+ const mobile=document.getElementById("studentMobile").value.replace(/\D/g,"");
+ const message=document.getElementById("studentLoginMessage");
+ if(!name){message.textContent="कृपया पूरा नाम भरें।";return;}
+ if(!/^[6-9]\d{9}$/.test(mobile)){message.textContent="कृपया सही 10 अंकों का मोबाइल नंबर भरें।";return;}
+ message.textContent="Login हो रहा है...";
+ try{
+  if(!window.registerStudent) throw new Error("Firebase अभी तैयार नहीं है। पेज Refresh करें।");
+  await window.registerStudent(name,mobile);
+  localStorage.setItem("inspire_username",name);
+  localStorage.setItem("inspire_mobile",mobile);
+  message.textContent="";
+  showDashboard(name);
+ }catch(error){message.textContent="Login नहीं हुआ: "+(error.code||error.message);}
 }
 function showDashboard(name){
  hideAll();
@@ -438,6 +452,7 @@ function showDashboard(name){
 function logout(){
  if(!confirm("Are you sure you want to logout?"))return;
  localStorage.removeItem("inspire_username");
+ localStorage.removeItem("inspire_mobile");
  document.getElementById("userMenu").style.display="none";
  document.getElementById("username").value="";
  hideAll();
@@ -674,13 +689,17 @@ function getHistory(){
  catch(error){return [];}
 }
 function saveResult(correct,wrong,skipped,percentage){
- const history=getHistory();
- history.push({
-  subject:currentSubject,chapter:currentChapter,total:testQuestions.length,
-  correct:correct,wrong:wrong,skipped:skipped,percentage:percentage,
-  date:new Date().toLocaleString()
- });
+ const answers=testQuestions.map((q,i)=>({
+  question:q.question||"", options:Array.isArray(q.options)?q.options.map(o=>typeof o==="string"?o:(o.text||"")):[],
+  selectedIndex:userAnswers[i]===null?null:userAnswers[i],
+  selectedAnswer:userAnswers[i]===null?"":(typeof q.options[userAnswers[i]]==="string"?q.options[userAnswers[i]]:(q.options[userAnswers[i]]?.text||"")),
+  correctIndex:q.answer, correctAnswer:typeof q.options[q.answer]==="string"?q.options[q.answer]:(q.options[q.answer]?.text||""),
+  isCorrect:userAnswers[i]!==null && userAnswers[i]===q.answer
+ }));
+ const result={subject:currentSubject,chapter:currentChapter,total:testQuestions.length,correct,wrong,skipped,percentage,date:new Date().toLocaleString(),answers};
+ const history=getHistory(); history.push(result);
  localStorage.setItem(getHistoryKey(),JSON.stringify(history));
+ if(window.saveStudentTestResult){window.saveStudentTestResult(result).catch(err=>console.error("Cloud result save failed",err));}
 }
 
 /* MY PROGRESS AND HISTORY */
@@ -858,7 +877,12 @@ function hideAll(){
 }
 window.onload=function(){
  const savedName=localStorage.getItem("inspire_username");
- if(savedName)showDashboard(savedName);
+ const savedMobile=localStorage.getItem("inspire_mobile");
+ if(savedName && savedMobile){
+  document.getElementById("username").value=savedName;
+  document.getElementById("studentMobile").value=savedMobile;
+  // Require a fresh name + mobile confirmation on each browser session.
+ }
 };
 </script>
 
@@ -866,7 +890,7 @@ window.onload=function(){
 <script type="module">
  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
- import { getFirestore, collection, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+ import { getFirestore, collection, getDocs, doc, writeBatch, setDoc, addDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
  const firebaseConfig = {
   apiKey: "AIzaSyBfTn17Ai2yWATr-gaErLEqajg5d9w7sqI",
@@ -881,6 +905,41 @@ window.onload=function(){
  const auth = getAuth(app);
  const db = getFirestore(app);
  let firebaseQuestionsLoaded = false;
+
+ // Student sign-in is intentionally password/OTP-free as requested.
+ // A mobile number is used as the student record key.
+ window.registerStudent = async function(name,mobile){
+  const ref=doc(db,"students",mobile);
+  await setDoc(ref,{name,mobile,createdAt:new Date().toISOString(),lastLoginAt:new Date().toISOString()},{merge:true});
+ };
+ window.saveStudentTestResult = async function(result){
+  const mobile=localStorage.getItem("inspire_mobile");
+  const name=localStorage.getItem("inspire_username");
+  if(!mobile||!name) throw new Error("Student login missing");
+  await addDoc(collection(db,"testResults"),{...result,studentName:name,studentMobile:mobile,createdAt:new Date().toISOString()});
+ };
+ window.loadAdminStudentData = async function(){
+  const host=document.getElementById("adminStudentData");
+  if(!auth.currentUser){host.textContent="पहले Admin Login करें।";return;}
+  host.textContent="रिकॉर्ड लोड हो रहे हैं...";
+  try{
+   const [studentsSnap,resultsSnap]=await Promise.all([getDocs(collection(db,"students")),getDocs(collection(db,"testResults"))]);
+   const students=studentsSnap.docs.map(d=>d.data());
+   const results=resultsSnap.docs.map(d=>d.data()).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+   let html=`<h3>Registered Students: ${students.length}</h3>`;
+   if(!students.length) html+="<p>अभी कोई Student Login नहीं हुआ।</p>";
+   students.forEach(st=>{html+=`<div style="padding:8px;border-bottom:1px solid #ddd"><b>${escapeHtml(st.name||"")}</b><br>Mobile: ${escapeHtml(st.mobile||"")}</div>`;});
+   html+=`<h3 style="margin-top:14px">Test Results: ${results.length}</h3>`;
+   if(!results.length) html+="<p>अभी कोई Test Result नहीं है।</p>";
+   results.forEach((r,i)=>{html+=`<details style="padding:8px;border-bottom:1px solid #ddd"><summary><b>${escapeHtml(r.studentName||"")}</b> | ${escapeHtml(r.studentMobile||"")}<br>${escapeHtml(r.subject||"")} - ${escapeHtml(r.chapter||"")} | Score: ${Number(r.correct)||0}/${Number(r.total)||0} | ${Number(r.percentage||0).toFixed(1)}%<br>${escapeHtml(r.date||"")}</summary><p>सही: ${Number(r.correct)||0} | गलत: ${Number(r.wrong)||0} | छोड़े: ${Number(r.skipped)||0}</p>`;
+    (r.answers||[]).forEach((a,j)=>{html+=`<div style="margin:8px 0;padding:8px;background:#f7f7f7;border-radius:6px"><b>Q${j+1}. ${escapeHtml(a.question||"")}</b><br>Student Answer: ${escapeHtml(a.selectedAnswer||"Not Attempted")}<br>Correct Answer: ${escapeHtml(a.correctAnswer||"")}<br>${a.isCorrect?"<span style='color:green'>Correct</span>":"<span style='color:#b00'>Wrong / Not Attempted</span>"}</div>`;});
+    html+="</details>";
+   });
+   host.innerHTML=html;
+  }catch(error){host.textContent="डेटा लोड नहीं हुआ: "+(error.code||error.message)+". Firestore Rules जाँचें।";}
+ };
+ function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
 
  window.firebaseReady = Promise.resolve();
  window.loadFirebaseQuestions = async function(){
