@@ -165,16 +165,19 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .qn-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;font-weight:600;color:var(--muted)}
 .qn-legend span{display:inline-flex;align-items:center;gap:5px}
 .qn-dot{display:inline-block;width:11px;height:11px;border-radius:4px;border:1.5px solid var(--line)}
-.d-answered{background:var(--ok);border-color:var(--ok)}
+.d-correct{background:#16a34a;border-color:#16a34a}
+.d-wrong{background:#dc2626;border-color:#dc2626}
 .d-unanswered{background:#eef0f6}
 .d-current{background:var(--brand);border-color:var(--brand)}
 /* 5 columns x 10 rows = 50 numbers visible; more than 50 -> table scrolls */
 .qn-grid{position:relative;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:34px;gap:6px;padding:2px;flex:0 1 auto;min-height:0;max-height:calc(34px*10 + 6px*9 + 4px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .qn-cell{display:grid;place-items:center;padding:0;border-radius:8px;font-size:13px;font-weight:700;line-height:1;background:#eef0f6;color:var(--ink2);border:1.5px solid var(--line)}
 .qn-cell:hover{background:var(--brand-t);border-color:var(--brand)}
-.qn-cell.answered{background:var(--ok);border-color:var(--ok);color:#fff}
-.qn-cell.answered:hover{background:#0e6b4c;border-color:#0e6b4c}
-.qn-cell.current,.qn-cell.current:hover{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sun)}
+.qn-cell.correct{background:#16a34a;border-color:#16a34a;color:#fff}
+.qn-cell.correct:hover{background:#15803d;border-color:#15803d}
+.qn-cell.wrong{background:#dc2626;border-color:#dc2626;color:#fff}
+.qn-cell.wrong:hover{background:#b91c1c;border-color:#b91c1c}
+.qn-cell.current,.qn-cell.current:hover{outline:3px solid var(--sun);outline-offset:1px;box-shadow:0 0 0 2px #fff}
 @media(max-width:640px){
  .t-body{padding-inline:12px;gap:10px}
  .t-side{flex-basis:112px;padding:8px}
@@ -261,27 +264,9 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 <input id="studentMobile" type="tel" placeholder="10 अंकों का मोबाइल नंबर" inputmode="numeric" maxlength="10" autocomplete="tel">
 <br><button onclick="login()">Login &amp; Start Test</button>
 <p id="studentLoginMessage" style="font-size:13px;margin-top:10px"></p>
-<div style="margin-top:18px;border-top:1px solid #e4e7ef;padding-top:14px">
- <button type="button" onclick="document.getElementById('adminLoginBox').classList.toggle('hidden')" style="background:#2b2f3e">Admin Login</button>
- <div id="adminLoginBox" class="hidden" style="margin-top:14px;text-align:left">
-  <label for="adminEmail">Admin Email</label>
-  <input id="adminEmail" type="email" placeholder="Admin email" autocomplete="username" style="width:100%;margin:6px 0 12px">
-  <label for="adminPassword">Password</label>
-  <input id="adminPassword" type="password" placeholder="Admin password" autocomplete="current-password" style="width:100%;margin:6px 0 12px">
-  <button type="button" onclick="adminSignIn()" style="width:100%">Login to Admin Panel</button>
-  <p id="adminMessage" style="font-size:13px;margin-top:8px"></p>
-  <div id="adminTools" class="hidden" style="margin-top:12px;padding:12px;background:#f4f5fa;border-radius:10px">
-   <strong>Question Database</strong>
-   <p style="font-size:13px;margin:6px 0 10px">Upload all existing questions from this website to Firebase. This can be safely repeated without creating duplicates.</p>
-   <button type="button" onclick="migrateQuestionsToFirebase()" style="width:100%">Transfer Old Questions to Firebase</button>
-   <button type="button" onclick="loadAdminStudentData()" style="width:100%;margin-top:8px;background:#146c43">View Student Records &amp; Test Results</button>
-   <div id="adminStudentData" style="margin-top:12px;max-height:420px;overflow:auto;font-size:13px"></div>
-   <button type="button" onclick="adminSignOut()" style="width:100%;margin-top:8px;background:#555">Admin Logout</button>
-   <p id="migrationMessage" style="font-size:13px;margin-top:8px"></p>
-  </div>
- </div>
+
 </div>
-</div>
+
 
 <!-- DASHBOARD -->
 <div id="dashboard" class="hidden">
@@ -292,7 +277,7 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 <button onclick="openProgress()">📊 My Progress &amp; Test History</button>
 </div>
 </div>
-<div class="subjects">
+<div class="subjects" id="subjectCards">
 <div class="subject" onclick="openSubject('Physics')"><span class="ico" aria-hidden="true">⚛️</span><div><h3>Physics</h3><p>View chapters</p></div></div>
 <div class="subject" onclick="openSubject('Reasoning')"><span class="ico" aria-hidden="true">🧠</span><div><h3>Reasoning</h3><p>View chapters</p></div></div>
 <div class="subject" onclick="openSubject('Mathematics')"><span class="ico" aria-hidden="true">📐</span><div><h3>Mathematics</h3><p>View chapters</p></div></div>
@@ -318,6 +303,13 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 <h2 id="subjectTitle"></h2><p>Select Your Chapter</p><br>
 <div id="chapterList"></div>
 <button class="back-btn" onclick="backToSubjects()">Back to Subjects</button>
+</div>
+
+<!-- PRACTICE SETS -->
+<div id="practiceSetBox" class="card hidden">
+<h2 id="practiceSetTitle">Practice Sets</h2><p>Select a Practice Set to start your test.</p><br>
+<div id="practiceSetList"></div>
+<button class="back-btn" onclick="backToChapters()">Back to Chapters</button>
 </div>
 
 <!-- RESUME / NEW TEST DIALOG -->
@@ -357,7 +349,8 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
  <aside class="t-side" aria-label="Question navigator">
   <div class="t-side-head"><strong>Questions</strong><span id="qnAnswered">0/0</span></div>
   <div class="qn-legend">
-   <span><i class="qn-dot d-answered"></i>Answered</span>
+   <span><i class="qn-dot d-correct"></i>Correct</span>
+   <span><i class="qn-dot d-wrong"></i>Wrong</span>
    <span><i class="qn-dot d-unanswered"></i>Not answered</span>
    <span><i class="qn-dot d-current"></i>Current</span>
   </div>
@@ -408,6 +401,8 @@ body.mobile-test #testBox .t-pause{padding:4px 10px;font-size:11px}
 </div>
 </div>
 
+</div><!-- /.container -->
+
 <footer class="site-footer" aria-label="Social media links">
  <a href="https://youtube.com/@inspirephysicsclasses6008?si=SUfbiMOGOgY8lX_r" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
   <span class="social-icon youtube-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="currentColor"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg></span><span>Inspire physics classes</span>
@@ -442,12 +437,25 @@ async function login(){
   showDashboard(name);
  }catch(error){message.textContent="Login नहीं हुआ: "+(error.code||error.message);}
 }
-function showDashboard(name){
+async function showDashboard(name){
  hideAll();
  document.getElementById("dashboard").classList.remove("hidden");
  document.getElementById("welcomeText").innerText="Welcome, "+name+"!";
  document.getElementById("menuUserName").innerText=name;
  document.getElementById("userMenu").style.display="flex";
+ try{if(window.loadFirebaseQuestions)await window.loadFirebaseQuestions();renderSubjectCards();}catch(e){console.warn("Subject list refresh failed",e);}
+}
+function renderSubjectCards(){
+ const host=document.getElementById("subjectCards");if(!host)return;
+ const names=new Set(Object.keys(chapters));
+ Object.keys(practiceSetBank).forEach(k=>names.add(k.split("|")[0]));
+ const ordered=[...names].sort((a,b)=>(firebaseCategoryOrder.subjects[a]??9999)-(firebaseCategoryOrder.subjects[b]??9999)||a.localeCompare(b,undefined,{numeric:true}));
+ const icons={"Physics":"⚛️","Reasoning":"🧠","Mathematics":"📐","General Awareness":"🌍"};
+ const safeText=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ host.innerHTML=ordered.map(name=>`<div class="subject" data-subject="${safeText(name)}" role="button" tabindex="0"><span class="ico" aria-hidden="true">${icons[name]||"📘"}</span><div><h3>${safeText(name)}</h3><p>View chapters</p></div></div>`).join("");
+ // Delegated handlers keep clicks working for cards generated from Firebase data.
+ host.onclick=event=>{const card=event.target.closest(".subject[data-subject]");if(card)openSubject(card.dataset.subject);};
+ host.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){const card=event.target.closest(".subject[data-subject]");if(card){event.preventDefault();openSubject(card.dataset.subject);}}};
 }
 function logout(){
  if(!confirm("Are you sure you want to logout?"))return;
@@ -539,47 +547,89 @@ const questionBank={
 window.getLegacyQuestionBank = () => questionBank;
 
 /* TEST VARIABLES */
-let currentSubject="",currentChapter="",testQuestions=[],currentQuestion=0,userAnswers=[];
-
-function openSubject(subject){
+let currentSubject="",currentChapter="",currentPracticeSet="Practice Set 1",testQuestions=[],currentQuestion=0,userAnswers=[];
+const practiceSetBank={}; const firebaseCategoryOrder={subjects:{},chapters:{},sets:{}};
+function chapterNames(subject){
+ const names=new Set(chapters[subject]||[]);
+ Object.keys(practiceSetBank).forEach(k=>{const a=k.split("|");if(a[0]===subject)names.add(a[1]);});
+ return [...names].sort((a,b)=>{const oa=firebaseCategoryOrder.chapters[subject+"|"+a],ob=firebaseCategoryOrder.chapters[subject+"|"+b];return (oa??9999)-(ob??9999)||a.localeCompare(b,undefined,{numeric:true});});
+}
+async function openSubject(subject){
  hideAll();currentSubject=subject;
+ try{if(window.loadFirebaseQuestions)await window.loadFirebaseQuestions();}catch(e){console.warn("Could not load chapter list",e);}
  document.getElementById("chapterBox").classList.remove("hidden");
  document.getElementById("subjectTitle").innerText=subject+" Chapters";
  const list=document.getElementById("chapterList");list.innerHTML="";
- chapters[subject].forEach(chapter=>{
-  const btn=document.createElement("button");
-  btn.innerText=chapter;btn.className="chapter-btn";
-   if(getPaused(subject,chapter)){const bd=document.createElement("span");bd.className="paused-badge";bd.textContent="⏸ Paused";btn.appendChild(bd);}
-  btn.onclick=()=>startTest(subject,chapter);
-  list.appendChild(btn);
+ chapterNames(subject).forEach(chapter=>{
+  const btn=document.createElement("button");btn.innerText=chapter;btn.className="chapter-btn";
+  btn.onclick=()=>openPracticeSets(subject,chapter);list.appendChild(btn);
  });
 }
+function openPracticeSets(subject,chapter){
+ currentSubject=subject;currentChapter=chapter;hideAll();
+ document.getElementById("practiceSetBox").classList.remove("hidden");
+ document.getElementById("practiceSetTitle").innerText=chapter+" — Practice Sets";
+ const host=document.getElementById("practiceSetList");host.innerHTML="";
+ const key=subject+"|"+chapter;const sets=practiceSetBank[key]||{};
+ const names=Object.keys(sets).sort((a,b)=>{const oa=firebaseCategoryOrder.sets[subject+"|"+chapter+"|"+a],ob=firebaseCategoryOrder.sets[subject+"|"+chapter+"|"+b];return (oa??9999)-(ob??9999)||a.localeCompare(b,undefined,{numeric:true});});
+ names.forEach(name=>{
+  const btn=document.createElement("button");btn.className="chapter-btn";
+  btn.textContent=name+"  ("+sets[name].length+" Questions)";
+  btn.onclick=()=>startTest(subject,chapter,name);host.appendChild(btn);
+ });
+ if(!names.length)host.innerHTML='<p class="empty-message">इस Chapter में अभी Practice Set उपलब्ध नहीं है।</p>';
+}
+function backToChapters(){openSubject(currentSubject);}
 
 /* START TEST */
-async function startTest(subject,chapter){
- const key=subject+"|"+chapter;
- const chapterBtnMessage="Loading questions...";
+async function startTest(subject,chapter,practiceSet="Practice Set 1"){
  try {
   if(window.firebaseReady) await window.firebaseReady;
   if(window.loadFirebaseQuestions) await window.loadFirebaseQuestions();
  } catch(error) { console.warn("Firebase question load skipped; using saved website questions.",error); }
- if(!questionBank[key]){alert("Questions for this chapter will be added soon!");return;}
- const saved=getPaused(subject,chapter);
- if(saved&&saved.total===questionBank[key].length){showResumeDialog(subject,chapter,saved);return;}
- if(saved)clearPaused(subject,chapter);
- beginTest(subject,chapter,null);
+ const key=subject+"|"+chapter;const setQuestions=(practiceSetBank[key]||{})[practiceSet]||[];
+ if(!setQuestions.length){alert("इस Practice Set में अभी प्रश्न उपलब्ध नहीं हैं।");return;}
+ const saved=getPaused(subject,chapter,practiceSet);
+ if(saved&&saved.total===setQuestions.length){showResumeDialog(subject,chapter,practiceSet,saved);return;}
+ if(saved)clearPaused(subject,chapter,practiceSet);
+ beginTest(subject,chapter,practiceSet,null);
 }
-function beginTest(subject,chapter,saved){
+function shuffleArray(items){
+ const arr=items.slice();
+ for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}
+ return arr;
+}
+function makeRandomizedQuestions(items){
+ // Har question ki copy banayein; original Firebase/legacy data ko change na karein.
+ const randomized=shuffleArray(items).map(original=>{
+  const q={...original};
+  const originalOptions=Array.isArray(original.options)?original.options:[];
+  const correctOption=originalOptions[Number(original.answer)];
+  const optionPairs=shuffleArray(originalOptions.map((option,index)=>({option,originalIndex:index})));
+  q.options=optionPairs.map(item=>item.option);
+  q.answer=optionPairs.findIndex(item=>item.originalIndex===Number(original.answer));
+  return q;
+ });
+ return randomized;
+}
+function beginTest(subject,chapter,practiceSet,saved){
  const key=subject+"|"+chapter;
- currentSubject=subject;currentChapter=chapter;
- testQuestions=questionBank[key];currentQuestion=0;
- userAnswers=new Array(testQuestions.length).fill(null);
- if(saved){
-  userAnswers=saved.answers.slice();
-  currentQuestion=Math.min(Math.max(Number(saved.current)||0,0),testQuestions.length-1);
+ currentSubject=subject;currentChapter=chapter;currentPracticeSet=practiceSet;
+ const sourceQuestions=(practiceSetBank[key]||{})[practiceSet]||[];
+ // Resume par wahi shuffled questions/options rahenge; naye test par dono shuffle honge.
+ if(saved&&Array.isArray(saved.questions)&&saved.questions.length===sourceQuestions.length){
+  testQuestions=saved.questions.map(q=>({...q,options:Array.isArray(q.options)?q.options.slice():[]}));
+ }else if(saved){
+  // Purane paused sessions ko unke saved answer-index ke saath safe rakhein.
+  testQuestions=sourceQuestions.map(q=>({...q,options:Array.isArray(q.options)?q.options.slice():[]}));
+ }else{
+  testQuestions=makeRandomizedQuestions(sourceQuestions);
  }
+ currentQuestion=0;
+ userAnswers=new Array(testQuestions.length).fill(null);
+ if(saved){userAnswers=saved.answers.slice();currentQuestion=Math.min(Math.max(Number(saved.current)||0,0),testQuestions.length-1);}
  hideAll();document.getElementById("testBox").classList.remove("hidden");enterTestFullscreen();
- document.getElementById("testTitle").innerText=subject+" - "+chapter;
+ document.getElementById("testTitle").innerText=subject+" - "+chapter+" - "+practiceSet;
  showQuestion();
 }
 
@@ -660,7 +710,7 @@ function submitTest(){
  calculateResult();
 }
 function calculateResult(){
- clearPaused(currentSubject,currentChapter);
+ clearPaused(currentSubject,currentChapter,currentPracticeSet);
  let correct=0,wrong=0,skipped=0;
  testQuestions.forEach((q,i)=>{
   if(userAnswers[i]===null)skipped++;
@@ -668,7 +718,7 @@ function calculateResult(){
   else wrong++;
  });
  const total=testQuestions.length,percentage=correct/total*100;
- document.getElementById("resultTitle").innerText=currentSubject+" - "+currentChapter;
+ document.getElementById("resultTitle").innerText=currentSubject+" - "+currentChapter+" - "+currentPracticeSet;
  document.getElementById("scoreText").innerText=correct+" / "+total;
  document.getElementById("totalQuestions").innerText=total;
  document.getElementById("correctAnswers").innerText=correct;
@@ -696,7 +746,7 @@ function saveResult(correct,wrong,skipped,percentage){
   correctIndex:q.answer, correctAnswer:typeof q.options[q.answer]==="string"?q.options[q.answer]:(q.options[q.answer]?.text||""),
   isCorrect:userAnswers[i]!==null && userAnswers[i]===q.answer
  }));
- const result={subject:currentSubject,chapter:currentChapter,total:testQuestions.length,correct,wrong,skipped,percentage,date:new Date().toLocaleString(),answers};
+ const result={subject:currentSubject,chapter:currentChapter,practiceSet:currentPracticeSet,total:testQuestions.length,correct,wrong,skipped,percentage,date:new Date().toLocaleString(),answers};
  const history=getHistory(); history.push(result);
  localStorage.setItem(getHistoryKey(),JSON.stringify(history));
  if(window.saveStudentTestResult){window.saveStudentTestResult(result).catch(err=>console.error("Cloud result save failed",err));}
@@ -704,9 +754,11 @@ function saveResult(correct,wrong,skipped,percentage){
 
 /* MY PROGRESS AND HISTORY */
 
-function openProgress(){
+async function openProgress(){
  hideAll();
  document.getElementById("progressBox").classList.remove("hidden");
+ const list=document.getElementById("historyList");list.innerHTML="<div class=\"empty-message\">Firebase से Progress लोड हो रहा है...</div>";
+ try{if(window.loadStudentProgress){const cloudHistory=await window.loadStudentProgress();if(Array.isArray(cloudHistory)){localStorage.setItem(getHistoryKey(),JSON.stringify(cloudHistory));}}}catch(error){console.error("Cloud progress load failed",error);list.innerHTML="<div class=\"empty-message\">Cloud Progress लोड नहीं हुआ: "+String(error.message||error)+"</div>";}
  const history=getHistory();
  const tests=history.length;
  const totalQuestions=history.reduce((sum,item)=>sum+(Number(item.total)||0),0);
@@ -718,7 +770,7 @@ function openProgress(){
  document.getElementById("historyCorrect").innerText=correct;
  document.getElementById("historyWrong").innerText=wrong;
  document.getElementById("historyAverage").innerText=average.toFixed(2)+"%";
- const list=document.getElementById("historyList");list.innerHTML="";
+ list.innerHTML="";
  if(history.length===0){
   list.innerHTML='<div class="empty-message">Abhi tak koi test complete nahi hua hai.</div>';
   return;
@@ -748,42 +800,40 @@ function viewHistoryResult(index){
  document.getElementById("historyDetailDate").innerText=item.date;
 }
 
-/* PAUSE / RESUME */
-function pausedKey(subject,chapter){
+/* PAUSE / RESUME — saved separately for each Practice Set */
+function pausedKey(subject,chapter,practiceSet="Practice Set 1"){
  const u=(localStorage.getItem("inspire_username")||"").trim().toLowerCase();
- return "inspire_paused_"+encodeURIComponent(u||"guest")+"_"+encodeURIComponent(subject+"|"+chapter);
+ return "inspire_paused_"+encodeURIComponent(u||"guest")+"_"+encodeURIComponent(subject+"|"+chapter+"|"+practiceSet);
 }
-function getPaused(subject,chapter){
- try{
-  const d=JSON.parse(localStorage.getItem(pausedKey(subject,chapter))||"null");
-  if(d&&Array.isArray(d.answers)&&d.answers.length===d.total)return d;
- }catch(err){}
+function getPaused(subject,chapter,practiceSet="Practice Set 1"){
+ try{const d=JSON.parse(localStorage.getItem(pausedKey(subject,chapter,practiceSet))||"null");if(d&&Array.isArray(d.answers)&&d.answers.length===d.total)return d;}catch(err){}
  return null;
 }
-function clearPaused(subject,chapter){try{localStorage.removeItem(pausedKey(subject,chapter));}catch(err){}}
+function clearPaused(subject,chapter,practiceSet="Practice Set 1"){try{localStorage.removeItem(pausedKey(subject,chapter,practiceSet));}catch(err){}}
 function showToast(msg){
  const t=document.getElementById("toast");t.innerText=msg;t.classList.remove("hidden");
  clearTimeout(showToast._t);showToast._t=setTimeout(()=>t.classList.add("hidden"),3200);
 }
 function pauseTest(){
- const subject=currentSubject,chapter=currentChapter;
+ const subject=currentSubject,chapter=currentChapter,practiceSet=currentPracticeSet;
  try{
-  localStorage.setItem(pausedKey(subject,chapter),JSON.stringify({
-   answers:userAnswers,current:currentQuestion,total:testQuestions.length,date:new Date().toLocaleString()
+  localStorage.setItem(pausedKey(subject,chapter,practiceSet),JSON.stringify({
+   answers:userAnswers,current:currentQuestion,total:testQuestions.length,
+   questions:testQuestions,date:new Date().toLocaleString()
   }));
  }catch(err){alert("Test pause nahi ho paya (storage full ya blocked).");return;}
- openSubject(subject);
- showToast("⏸ Test paused. Isi chapter ko dobara khologe to Resume ka option milega.");
+ openPracticeSets(subject,chapter);
+ showToast("⏸ Test paused. Isi Practice Set ko dobara kholkar Resume kar sakte hain.");
 }
-function showResumeDialog(subject,chapter,saved){
+function showResumeDialog(subject,chapter,practiceSet,saved){
  const done=saved.answers.filter(a=>a!==null).length;
- document.getElementById("rmTitle").innerText=chapter;
+ document.getElementById("rmTitle").innerText=chapter+" — "+practiceSet;
  document.getElementById("rmInfo").innerText="Aapka test paused hai.\nAnswered: "+done+" / "+saved.total+"  |  Question "+((Number(saved.current)||0)+1)+" par ruke the.\nSaved: "+saved.date;
  document.getElementById("rmInfo").style.whiteSpace="pre-line";
  const modal=document.getElementById("resumeModal");modal.classList.remove("hidden");
  const close=()=>modal.classList.add("hidden");
- document.getElementById("rmResume").onclick=()=>{close();clearPaused(subject,chapter);beginTest(subject,chapter,saved);};
- document.getElementById("rmNew").onclick=()=>{close();clearPaused(subject,chapter);beginTest(subject,chapter,null);};
+ document.getElementById("rmResume").onclick=()=>{close();clearPaused(subject,chapter,practiceSet);beginTest(subject,chapter,practiceSet,saved);};
+ document.getElementById("rmNew").onclick=()=>{close();clearPaused(subject,chapter,practiceSet);beginTest(subject,chapter,practiceSet,null);};
  document.getElementById("rmCancel").onclick=close;
 }
 
@@ -794,9 +844,10 @@ function renderQTable(){
  userAnswers.forEach((a,i)=>{
   const b=document.createElement("button");b.type="button";
   const done=a!==null,cur=i===currentQuestion;
-  b.className="qn-cell"+(done?" answered":"")+(cur?" current":"");
+  const status=done?(a===testQuestions[i].answer?" correct":" wrong"):"";
+  b.className="qn-cell"+status+(cur?" current":"");
   b.textContent=i+1;
-  b.setAttribute("aria-label","Question "+(i+1)+(done?" answered":" not answered")+(cur?" current":""));
+  b.setAttribute("aria-label","Question "+(i+1)+(done?(a===testQuestions[i].answer?" correct":" wrong"):" not answered")+(cur?" current":""));
   b.onclick=()=>goToQuestion(i);
   grid.appendChild(b);
  });
@@ -862,16 +913,16 @@ function leaveTestFullscreen(){
 }
 function exitTest(){
  if(!confirm("Exit the test? Your answers will not be saved."))return;
- openSubject(currentSubject);
+ openPracticeSets(currentSubject,currentChapter);
 }
 
 /* NAVIGATION */
-function restartTest(){startTest(currentSubject,currentChapter);}
+function restartTest(){startTest(currentSubject,currentChapter,currentPracticeSet);}
 function backToSubjects(){showDashboard(localStorage.getItem("inspire_username"));}
 function backToDashboard(){showDashboard(localStorage.getItem("inspire_username"));}
 function hideAll(){
  leaveTestFullscreen();
- ["loginBox","dashboard","progressBox","chapterBox","testBox","resultBox","historyDetailBox"].forEach(id=>{
+ ["loginBox","dashboard","progressBox","chapterBox","practiceSetBox","testBox","resultBox","historyDetailBox"].forEach(id=>{
   document.getElementById(id).classList.add("hidden");
  });
 }
@@ -889,8 +940,7 @@ window.onload=function(){
 <!-- Firebase: public client configuration; admin writes are restricted by Firestore Rules. -->
 <script type="module">
  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
- import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
- import { getFirestore, collection, getDocs, doc, writeBatch, setDoc, addDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+ import { getFirestore, collection, getDocs, doc, writeBatch, setDoc, addDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
  const firebaseConfig = {
   apiKey: "AIzaSyBfTn17Ai2yWATr-gaErLEqajg5d9w7sqI",
@@ -902,7 +952,6 @@ window.onload=function(){
   measurementId: "G-TQD1Y6M5CZ"
  };
  const app = initializeApp(firebaseConfig);
- const auth = getAuth(app);
  const db = getFirestore(app);
  let firebaseQuestionsLoaded = false;
 
@@ -916,99 +965,64 @@ window.onload=function(){
   const mobile=localStorage.getItem("inspire_mobile");
   const name=localStorage.getItem("inspire_username");
   if(!mobile||!name) throw new Error("Student login missing");
-  await addDoc(collection(db,"testResults"),{...result,studentName:name,studentMobile:mobile,createdAt:new Date().toISOString()});
+  const createdAt=new Date().toISOString();
+  await addDoc(collection(db,"testResults"),{...result,studentName:name,studentMobile:mobile,createdAt});
+  const progressRef=doc(db,"studentProgress",mobile);
+  const oldSnap=await getDoc(progressRef);
+  const history=oldSnap.exists()&&Array.isArray(oldSnap.data().history)?oldSnap.data().history:[];
+  history.push({...result,createdAt});
+  await setDoc(progressRef,{name,mobile,history,updatedAt:createdAt});
  };
- window.loadAdminStudentData = async function(){
-  const host=document.getElementById("adminStudentData");
-  if(!auth.currentUser){host.textContent="पहले Admin Login करें।";return;}
-  host.textContent="रिकॉर्ड लोड हो रहे हैं...";
-  try{
-   const [studentsSnap,resultsSnap]=await Promise.all([getDocs(collection(db,"students")),getDocs(collection(db,"testResults"))]);
-   const students=studentsSnap.docs.map(d=>d.data());
-   const results=resultsSnap.docs.map(d=>d.data()).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
-   let html=`<h3>Registered Students: ${students.length}</h3>`;
-   if(!students.length) html+="<p>अभी कोई Student Login नहीं हुआ।</p>";
-   students.forEach(st=>{html+=`<div style="padding:8px;border-bottom:1px solid #ddd"><b>${escapeHtml(st.name||"")}</b><br>Mobile: ${escapeHtml(st.mobile||"")}</div>`;});
-   html+=`<h3 style="margin-top:14px">Test Results: ${results.length}</h3>`;
-   if(!results.length) html+="<p>अभी कोई Test Result नहीं है।</p>";
-   results.forEach((r,i)=>{html+=`<details style="padding:8px;border-bottom:1px solid #ddd"><summary><b>${escapeHtml(r.studentName||"")}</b> | ${escapeHtml(r.studentMobile||"")}<br>${escapeHtml(r.subject||"")} - ${escapeHtml(r.chapter||"")} | Score: ${Number(r.correct)||0}/${Number(r.total)||0} | ${Number(r.percentage||0).toFixed(1)}%<br>${escapeHtml(r.date||"")}</summary><p>सही: ${Number(r.correct)||0} | गलत: ${Number(r.wrong)||0} | छोड़े: ${Number(r.skipped)||0}</p>`;
-    (r.answers||[]).forEach((a,j)=>{html+=`<div style="margin:8px 0;padding:8px;background:#f7f7f7;border-radius:6px"><b>Q${j+1}. ${escapeHtml(a.question||"")}</b><br>Student Answer: ${escapeHtml(a.selectedAnswer||"Not Attempted")}<br>Correct Answer: ${escapeHtml(a.correctAnswer||"")}<br>${a.isCorrect?"<span style='color:green'>Correct</span>":"<span style='color:#b00'>Wrong / Not Attempted</span>"}</div>`;});
-    html+="</details>";
-   });
-   host.innerHTML=html;
-  }catch(error){host.textContent="डेटा लोड नहीं हुआ: "+(error.code||error.message)+". Firestore Rules जाँचें।";}
+ window.loadStudentProgress = async function(){
+  const mobile=localStorage.getItem("inspire_mobile");
+  if(!mobile) throw new Error("Student login missing");
+  const snap=await getDoc(doc(db,"studentProgress",mobile));
+  if(!snap.exists()) return [];
+  const data=snap.data();
+  if(data.mobile!==mobile) throw new Error("Mobile number mismatch");
+  return Array.isArray(data.history)?data.history:[];
  };
- function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
 
  window.firebaseReady = Promise.resolve();
  window.loadFirebaseQuestions = async function(){
   if(firebaseQuestionsLoaded) return;
+  // Legacy embedded questions remain Practice Set 1.
+  const bank=window.getLegacyQuestionBank();
+  Object.entries(bank).forEach(([key,items])=>{
+   if(!practiceSetBank[key])practiceSetBank[key]={};
+   if(!practiceSetBank[key]["Practice Set 1"])practiceSetBank[key]["Practice Set 1"]=items.slice();
+  });
   const snapshot = await getDocs(collection(db,"questions"));
   if(!snapshot.empty){
-   const grouped = {};
+   // Build cloud sets independently so migrated cloud questions do not duplicate legacy questions.
+   const cloudSets={};
    snapshot.forEach(item=>{
     const data=item.data();
-    if(!data.subject || !data.chapter || !data.question || !Array.isArray(data.options)) return;
-    const key=data.subject+"|"+data.chapter;
-    if(!grouped[key]) grouped[key]=[];
-    grouped[key].push({order:Number(data.order)||0, questionData:{
-     question:data.question, options:data.options, answer:data.answer,
-     explanation:data.explanation||"", questionImage:data.questionImage||"", questionSvg:data.questionSvg||"",
-     explanationImage:data.explanationImage||"", explanationSvg:data.explanationSvg||""
-    }});
+    if(!data.subject||!data.chapter||!data.question||!Array.isArray(data.options))return;
+    const key=data.subject+"|"+data.chapter;const setName=data.practiceSet||"Practice Set 1";
+    if(Number.isFinite(Number(data.subjectOrder)))firebaseCategoryOrder.subjects[data.subject]=Math.min(firebaseCategoryOrder.subjects[data.subject]??9999,Number(data.subjectOrder));
+    if(Number.isFinite(Number(data.chapterOrder)))firebaseCategoryOrder.chapters[key]=Math.min(firebaseCategoryOrder.chapters[key]??9999,Number(data.chapterOrder));
+    if(Number.isFinite(Number(data.practiceSetOrder)))firebaseCategoryOrder.sets[key+"|"+setName]=Math.min(firebaseCategoryOrder.sets[key+"|"+setName]??9999,Number(data.practiceSetOrder));
+    if(!cloudSets[key])cloudSets[key]={};
+    if(!cloudSets[key][setName])cloudSets[key][setName]=[];
+    cloudSets[key][setName].push({__order:Number(data.order)||0,__id:item.id,question:data.question,options:data.options,answer:data.answer,
+     explanation:data.explanation||"",questionImage:data.questionImage||"",questionSvg:data.questionSvg||"",
+     explanationImage:data.explanationImage||"",explanationSvg:data.explanationSvg||""});
    });
-   Object.entries(grouped).forEach(([key,items])=>{
-    items.sort((a,b)=>a.order-b.order);
-    window.getLegacyQuestionBank()[key]=items.map(x=>x.questionData);
+   Object.entries(cloudSets).forEach(([key,setMap])=>{
+    // Firebase records take precedence when this set has cloud data; preserve legacy Set 1 only as fallback.
+    Object.keys(setMap).forEach(setName=>{
+     const rows=setMap[setName];
+     rows.sort((a,b)=>(a.__order-b.__order)||String(a.__id||"").localeCompare(String(b.__id||"")));
+     setMap[setName]=rows.map(({__order,__id,...q})=>q);
+    });
    });
+   Object.entries(cloudSets).forEach(([key,setMap])=>{practiceSetBank[key]={...(practiceSetBank[key]||{}),...setMap};});
   }
   firebaseQuestionsLoaded=true;
  };
 
- window.adminSignIn = async function(){
-  const email=document.getElementById("adminEmail").value.trim();
-  const password=document.getElementById("adminPassword").value;
-  const message=document.getElementById("adminMessage");
-  message.textContent="";
-  if(!email||!password){message.textContent="Email और Password भरें।";return;}
-  try{
-   await signInWithEmailAndPassword(auth,email,password);
-   document.getElementById("adminTools").classList.remove("hidden");
-   message.textContent="Admin login successful.";
-  }catch(error){message.textContent="Login failed: "+(error.code||error.message);}
- };
- window.adminSignOut = async function(){
-  await signOut(auth);
-  document.getElementById("adminTools").classList.add("hidden");
-  document.getElementById("adminMessage").textContent="Admin logged out.";
- };
- onAuthStateChanged(auth,user=>{
-  document.getElementById("adminTools")?.classList.toggle("hidden",!user);
- });
- window.migrateQuestionsToFirebase = async function(){
-  const message=document.getElementById("migrationMessage");
-  if(!auth.currentUser){message.textContent="पहले Admin Login करें।";return;}
-  const bank=window.getLegacyQuestionBank();
-  try{
-   // Firestore batches are limited to 500 operations; split deterministically by document.
-   const refs=[];
-   for(const [key,questions] of Object.entries(bank)){
-    const split=key.indexOf("|");const subject=key.slice(0,split),chapter=key.slice(split+1);
-    questions.forEach((q,index)=>refs.push({id:encodeURIComponent(subject)+"__"+encodeURIComponent(chapter)+"__"+String(index).padStart(5,"0"),data:{subject,chapter,order:index,question:q.question,options:q.options,answer:q.answer,explanation:q.explanation||"",questionImage:q.questionImage||"",questionSvg:q.questionSvg||"",explanationImage:q.explanationImage||"",explanationSvg:q.explanationSvg||""}}));
-   }
-   for(let i=0;i<refs.length;i+=450){
-    const part=writeBatch(db);
-    refs.slice(i,i+450).forEach(item=>part.set(doc(db,"questions",item.id),item.data));
-    await part.commit();
-    message.textContent=`${Math.min(i+450,refs.length)} / ${refs.length} प्रश्न Firebase में सेव हुए...`;
-   }
-   firebaseQuestionsLoaded=false;
-   message.textContent=`सफलता! कुल ${refs.length} प्रश्न Firebase में ट्रांसफर हो गए।`;
-  }catch(error){
-   message.textContent="Transfer failed: "+(error.code||error.message)+". Firestore Rules और Admin UID जाँचें।";
-  }
- };
 </script>
 
 </body>
